@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+vitaltrack.db
+.env
+firebase-key.json
+ssh_output.txt
+ssh_tunnel.log
+ssh_tunnel.py
+tunnel.js
+package-lock.json
+node_modules/

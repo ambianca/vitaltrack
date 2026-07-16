@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VitalTrack - Calculadora de IMC Evolutiva</title>
+    <!-- Fontes do Google -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome para ícones -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- CSS Customizado -->
+    <link rel="stylesheet" href="/css/style.css">
+    <!-- Chart.js para o gráfico de tendências -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Firebase SDK Compat (para simplificar injeção local) -->
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+</head>
+<body>
+
+    <div class="app-container">
+        
+        <!-- ================= TELA DE AUTENTICAÇÃO ================= -->
+        <div id="screen-auth" class="screen-auth">
+            <div class="auth-header">
+                <div class="auth-logo">
+                    <i class="fa-solid fa-heart-pulse"></i>
+                </div>
+                <h1 class="auth-title">VitalTrack</h1>
+                <p class="auth-subtitle" id="auth-subtitle-desc">Acompanhe suas métricas, visualize seu progresso e conquiste uma vida saudável com dados reais.</p>
+            </div>
+
+            <!-- Formulários de E-mail/Senha -->
+            <div id="auth-form-container" style="margin: 20px 0;">
+                <!-- Abas Login / Cadastro -->
+                <div class="trends-toggle-container" style="margin-bottom: 16px;">
+                    <button class="trends-tab-btn active" id="btn-tab-login" onclick="toggleAuthTab('login')">Entrar</button>
+                    <button class="trends-tab-btn" id="btn-tab-register" onclick="toggleAuthTab('register')">Cadastrar</button>
+                </div>
+
+                <form id="auth-form" onsubmit="handleEmailAuth(event)" style="display: flex; flex-direction: column; gap: 12px;">
+                    <div class="input-group" id="group-register-name" style="display: none;">
+                        <label for="auth-name">Nome Completo</label>
+                        <div class="input-wrapper">
+                            <input type="text" id="auth-name" class="input-control" placeholder="Maria Silva">
+                        </div>
+                    </div>
+                    <div class="input-group">
+                        <label for="auth-email">E-mail</label>
+                        <div class="input-wrapper">
+                            <input type="email" id="auth-email" class="input-control" placeholder="seu-email@exemplo.com" required>
+                        </div>
+                    </div>
+                    <div class="input-group">
+                        <label for="auth-password">Senha</label>
+                        <div class="input-wrapper">
+                            <input type="password" id="auth-password" class="input-control" placeholder="Mínimo 6 caracteres" required>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary" id="btn-submit-auth" style="margin-top: 8px;">
+                        Entrar
+                    </button>
+                </form>
+            </div>
+
+            <!-- Divisória -->
+            <div class="auth-divider">
+                <span>ou continue com</span>
+            </div>
+
+            <!-- Ações Externas de Login -->
+            <div class="auth-actions">
+                <button class="btn btn-google" id="btn-google-login" onclick="handleGoogleLogin()">
+                    <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/action/google.svg" alt="Google">
+                    Entrar com o Google
+                </button>
+                <button class="btn btn-outline" id="btn-guest-login" onclick="handleGuestLogin()">
+                    <i class="fa-solid fa-user-secret"></i>
+                    Entrar como Visitante
+                </button>
+            </div>
+
+            <div class="auth-footer">
+                <p>Ao entrar, você concorda com nossos Termos de Serviço e Política de Privacidade do VitalTrack.</p>
+                <p style="margin-top: 6px; font-weight: 700; color: var(--primary);" id="auth-mode-indicator">Modo Local (Offline)</p>
+            </div>
+        </div>
+
+        <!-- ================= TELA PRINCIPAL (DASHBOARD) ================= -->
+        <div id="screen-main" class="screen-main" style="display: none;">
+            
+            <!-- Header Superior -->
+            <header class="main-header">
+                <div class="header-user-info">
+                    <img id="user-photo" src="" alt="Avatar" class="user-avatar">
+                    <div>
+                        <div class="user-name-title" id="user-display-name">Carregando...</div>
+                        <div class="user-subtitle" id="user-email-desc">usuario@email.com</div>
+                    </div>
+                </div>
+                <div class="header-logo">
+                    <i class="fa-solid fa-heart-pulse"></i>
+                    <span>VitalTrack</span>
+                </div>
+            </header>
+
+            <!-- Conteúdo Dinâmico -->
+            <main class="main-content">
+
+                <!-- 1. ABA CALCULADORA (TRACKER) -->
+                <div id="tab-tracker" class="tab-content active">
+                    <div class="calc-card">
+                        <h2 class="section-title">
+                            <i class="fa-solid fa-calculator" style="color: var(--primary);"></i>
+                            Novo Registro de IMC
+                        </h2>
+                        
+                        <div class="input-row">
+                            <div class="input-group">
+                                <label for="calc-height">Altura</label>
+                                <div class="input-wrapper">
+                                    <input type="number" id="calc-height" class="input-control" placeholder="175" min="100" max="250" oninput="calculateInstantBMI()">
+                                    <span class="input-suffix">cm</span>
+                                </div>
+                            </div>
+                            <div class="input-group">
+                                <label for="calc-weight">Peso</label>
+                                <div class="input-wrapper">
+                                    <input type="number" id="calc-weight" class="input-control" placeholder="70.0" min="20" max="300" step="0.1" oninput="calculateInstantBMI()">
+                                    <span class="input-suffix">kg</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Caixa de Resultado Dinâmico -->
+                        <div class="result-box">
+                            <div class="result-bmi-val" id="instant-bmi">--.-</div>
+                            <div class="result-bmi-lbl" id="instant-category">Digite seus dados</div>
+                            
+                            <div class="spectrum-bar-container">
+                                <div class="spectrum-bar">
+                                    <div class="spectrum-indicator" id="spectrum-indicator" style="left: 50%;"></div>
+                                </div>
+                                <div class="spectrum-labels">
+                                    <span>Magreza</span>
+                                    <span>Normal</span>
+                                    <span>Sobrepeso</span>
+                                    <span>Obesidade</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Dica de Saúde -->
+                        <div class="insight-card">
+                            <div class="insight-icon">
+                                <i class="fa-solid fa-circle-info"></i>
+                            </div>
+                            <div class="insight-text">
+                                <h4 id="insight-title">Health Insight</h4>
+                                <p id="insight-desc">O Índice de Massa Corporal (IMC) é uma estimativa de gordura corporal usada para classificar o peso de adultos.</p>
+                            </div>
+                        </div>
+
+                        <button class="btn btn-primary" onclick="saveRecord()">
+                            <i class="fa-solid fa-floppy-disk"></i> Salvar Registro
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 2. ABA HISTÓRICO -->
+                <div id="tab-history" class="tab-content">
+                    <div class="search-wrapper">
+                        <i class="fa-solid fa-magnifying-glass search-icon"></i>
+                        <input type="text" id="history-search" class="search-control" placeholder="Buscar histórico pelo peso ou IMC..." oninput="renderHistoryList()">
+                    </div>
+
+                    <div class="history-list" id="history-list">
+                        <!-- Lista injetada via JS -->
+                    </div>
+                </div>
+
+                <!-- 3. ABA TENDÊNCIAS -->
+                <div id="tab-trends" class="tab-content">
+                    <div class="trends-header">
+                        <h2 class="section-title" style="margin-bottom: 4px;">Evolução Corporal</h2>
+                        <p class="user-subtitle">Visualize sua jornada ao longo do tempo</p>
+                    </div>
+
+                    <div class="trends-toggle-container">
+                        <button class="trends-tab-btn active" id="btn-trends-bmi" onclick="toggleTrendsMode('bmi')">Índice de IMC</button>
+                        <button class="trends-tab-btn" id="btn-trends-weight" onclick="toggleTrendsMode('weight')">Peso (kg)</button>
+                    </div>
+
+                    <!-- Card do Gráfico -->
+                    <div class="chart-card">
+                        <div class="chart-container">
+                            <canvas id="trendsChart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Grade de Estatísticas -->
+                    <div class="stats-grid">
+                        <div class="stats-card">
+                            <div class="stats-lbl">Maior IMC</div>
+                            <div class="stats-val" id="stats-max-bmi">--.-</div>
+                            <div class="stats-sub" id="stats-max-bmi-date">Sem registros</div>
+                        </div>
+                        <div class="stats-card">
+                            <div class="stats-lbl">Menor IMC</div>
+                            <div class="stats-val" id="stats-min-bmi">--.-</div>
+                            <div class="stats-sub" id="stats-min-bmi-date">Sem registros</div>
+                        </div>
+                        <div class="stats-card">
+                            <div class="stats-lbl">Peso Inicial</div>
+                            <div class="stats-val" id="stats-start-weight">--.- <span style="font-size: 11px;">kg</span></div>
+                            <div class="stats-sub" id="stats-start-weight-date">Sem registros</div>
+                        </div>
+                        <div class="stats-card">
+                            <div class="stats-lbl">Peso Atual</div>
+                            <div class="stats-val" id="stats-current-weight">--.- <span style="font-size: 11px;">kg</span></div>
+                            <div class="stats-sub" id="stats-current-weight-date">Sem registros</div>
+                        </div>
+                    </div>
+
+                    <!-- Banner de Insight Clínico -->
+                    <div class="insight-card" style="border-left-color: #0369a1; background-color: #f0f9ff;">
+                        <div class="insight-icon" style="color: #0369a1;">
+                            <i class="fa-solid fa-chart-line"></i>
+                        </div>
+                        <div class="insight-text">
+                            <h4 style="color: #0369a1;">Clinical Insight</h4>
+                            <p id="clinical-insight-desc">Cadastre registros de datas diferentes para visualizar sua evolução gráfica. Manter a regularidade ajuda a identificar padrões!</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 4. ABA PERFIL -->
+                <div id="tab-profile" class="tab-content">
+                    <div class="profile-card">
+                        <img id="profile-photo-large" src="" alt="Avatar" class="profile-avatar-large">
+                        <h2 class="profile-name" id="profile-display-name">Nome do Usuário</h2>
+                        <p class="profile-email" id="profile-email-desc">email@provedor.com</p>
+                        
+                        <div class="profile-metrics">
+                            <div class="profile-metric-box">
+                                <div class="profile-metric-val" id="profile-height-val">--- cm</div>
+                                <div class="profile-metric-lbl">Sua Altura</div>
+                            </div>
+                            <div class="profile-metric-box">
+                                <div class="profile-metric-val" id="profile-target-val">--- kg</div>
+                                <div class="profile-metric-lbl">Peso Meta</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="menu-list">
+                        <div class="menu-item" onclick="openProfileModal()">
+                            <div class="menu-item-left">
+                                <i class="fa-solid fa-user-gear menu-item-icon"></i>
+                                <span>Configurar Altura & Peso Meta</span>
+                            </div>
+                            <i class="fa-solid fa-chevron-right menu-item-arrow"></i>
+                        </div>
+                        <div class="menu-item" onclick="alert('Funcionalidade simulada: Unidades configuradas em Métrico (kg/cm)')">
+                            <div class="menu-item-left">
+                                <i class="fa-solid fa-weight-scale menu-item-icon"></i>
+                                <span>Preferências de Unidade</span>
+                            </div>
+                            <i class="fa-solid fa-chevron-right menu-item-arrow"></i>
+                        </div>
+                        <div class="menu-item" onclick="alert('VitalTrack v1.0.0 - Todos os seus dados são salvos de forma protegida.')">
+                            <div class="menu-item-left">
+                                <i class="fa-solid fa-shield-halved menu-item-icon"></i>
+                                <span>Privacidade e Segurança</span>
+                            </div>
+                            <i class="fa-solid fa-chevron-right menu-item-arrow"></i>
+                        </div>
+                    </div>
+
+                    <button class="btn btn-outline" style="color: #ef4444; border-color: #fca5a5; background-color: #fff5f5;" onclick="handleLogout()">
+                        <i class="fa-solid fa-right-from-bracket"></i> Sair da Conta
+                    </button>
+                </div>
+
+            </main>
+
+            <!-- Barra de Navegação Inferior -->
+            <nav class="bottom-nav">
+                <button class="nav-item active" id="nav-tracker" onclick="switchTab('tracker')">
+                    <i class="fa-solid fa-calculator nav-item-icon"></i>
+                    <span>Calcular</span>
+                </button>
+                <button class="nav-item" id="nav-history" onclick="switchTab('history')">
+                    <i class="fa-solid fa-clock-rotate-left nav-item-icon"></i>
+                    <span>Histórico</span>
+                </button>
+                <button class="nav-item" id="nav-trends" onclick="switchTab('trends')">
+                    <i class="fa-solid fa-chart-simple nav-item-icon"></i>
+                    <span>Tendências</span>
+                </button>
+                <button class="nav-item" id="nav-profile" onclick="switchTab('profile')">
+                    <i class="fa-solid fa-user nav-item-icon"></i>
+                    <span>Perfil</span>
+                </button>
+            </nav>
+        </div>
+
+        <!-- ================= MODAL: CONFIGURAÇÃO DE PERFIL ================= -->
+        <div id="modal-profile" class="modal-overlay">
+            <div class="modal-card">
+                <div class="modal-header">
+                    <h3 class="modal-title">Configurar Perfil</h3>
+                    <button class="btn-close" onclick="closeProfileModal()">&times;</button>
+                </div>
+                <div class="modal-body">
+                    <form id="profile-settings-form" onsubmit="saveProfileSettings(event)" style="display: flex; flex-direction: column; gap: 16px;">
+                        <div class="input-group">
+                            <label for="settings-height">Altura Padrão</label>
+                            <div class="input-wrapper">
+                                <input type="number" id="settings-height" class="input-control" placeholder="175" min="100" max="250" required>
+                                <span class="input-suffix">cm</span>
+                            </div>
+                        </div>
+                        <div class="input-group">
+                            <label for="settings-target-weight">Meta de Peso</label>
+                            <div class="input-wrapper">
+                                <input type="number" id="settings-target-weight" class="input-control" placeholder="68.0" min="20" max="300" step="0.1" required>
+                                <span class="input-suffix">kg</span>
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-primary" style="margin-top: 10px;">
+                            <i class="fa-solid fa-check"></i> Salvar Alterações
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- ================= MODAL: EDIÇÃO DE REGISTRO HISTÓRICO ================= -->
+        <div id="modal-edit-record" class="modal-overlay">
+            <div class="modal-card">
+                <div class="modal-header">
+                    <h3 class="modal-title">Editar Registro</h3>
+                    <button class="btn-close" onclick="closeEditModal()">&times;</button>
+                </div>
+                <div class="modal-body">
+                    <form id="edit-record-form" onsubmit="saveEditedRecord(event)" style="display: flex; flex-direction: column; gap: 16px;">
+                        <input type="hidden" id="edit-record-id">
+                        <div class="input-group">
+                            <label for="edit-height">Altura</label>
+                            <div class="input-wrapper">
+                                <input type="number" id="edit-height" class="input-control" placeholder="175" min="100" max="250" required>
+                                <span class="input-suffix">cm</span>
+                            </div>
+                        </div>
+                        <div class="input-group">
+                            <label for="edit-weight">Peso</label>
+                            <div class="input-wrapper">
+                                <input type="number" id="edit-weight" class="input-control" placeholder="70.0" min="20" max="300" step="0.1" required>
+                                <span class="input-suffix">kg</span>
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-primary" style="margin-top: 10px;">
+                            <i class="fa-solid fa-check"></i> Salvar Alterações
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- JS Principal -->
+    <script src="/js/app.js"></script>
+</body>
+</html>
