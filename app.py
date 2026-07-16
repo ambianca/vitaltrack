@@ -26,15 +26,22 @@ if not USE_LOCAL_FALLBACK:
         from firebase_admin import credentials, auth
         
         # Carrega credenciais do Firebase Admin
-        cred_path = os.getenv("FIREBASE_SERVICE_ACCOUNT_JSON", "firebase-key.json")
-        if os.path.exists(cred_path):
-            cred = credentials.Certificate(cred_path)
+        firebase_json_content = os.getenv("FIREBASE_SERVICE_ACCOUNT_JSON_CONTENT")
+        if firebase_json_content:
+            import json
+            cred = credentials.Certificate(json.loads(firebase_json_content))
             firebase_admin.initialize_app(cred)
-            print(f"[INFO] Firebase Admin SDK inicializado usando credenciais de: {cred_path}")
+            print("[INFO] Firebase Admin SDK inicializado usando conteúdo JSON da variável de ambiente.")
         else:
-            # Tenta inicialização padrão (caso esteja rodando no Google Cloud)
-            firebase_admin.initialize_app()
-            print("[INFO] Firebase Admin SDK inicializado por Application Default Credentials.")
+            cred_path = os.getenv("FIREBASE_SERVICE_ACCOUNT_JSON", "firebase-key.json")
+            if os.path.exists(cred_path):
+                cred = credentials.Certificate(cred_path)
+                firebase_admin.initialize_app(cred)
+                print(f"[INFO] Firebase Admin SDK inicializado usando credenciais de: {cred_path}")
+            else:
+                # Tenta inicialização padrão (caso esteja rodando no Google Cloud)
+                firebase_admin.initialize_app()
+                print("[INFO] Firebase Admin SDK inicializado por Application Default Credentials.")
             
         from db_manager import FirestoreDB
         db = FirestoreDB()
